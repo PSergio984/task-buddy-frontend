@@ -195,7 +195,7 @@ export function FloatingSidebar({
                 {view.isLive ? (
                   <span className="badge-live flex items-center gap-1.5 font-mono text-[10px] text-[#10B981]">
                     <span className="dot-live h-1.5 w-1.5 rounded-full bg-[#10B981] shadow-[0_0_6px_#10B981]" />
-                    <span>● 3 LIVE</span>
+                    <span>3 LIVE</span>
                   </span>
                 ) : null}
               </button>

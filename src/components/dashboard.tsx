@@ -75,6 +75,7 @@ export function Dashboard({
 
   const { toast } = useToast()
 
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   const [confirmData, setConfirmData] = useState<{
     id: number
     title: string
@@ -113,6 +114,7 @@ export function Dashboard({
 
       if (task && !skipConfirm) {
         setConfirmData({ id, title: task.title, type: "task" })
+        setIsConfirmOpen(true)
       } else if (task) {
         // Immediate update if skipping confirmation
         try {
@@ -167,7 +169,7 @@ export function Dashboard({
         variant: "destructive",
       })
     } finally {
-      setConfirmData(null)
+      setIsConfirmOpen(false)
     }
   }
 
@@ -184,6 +186,7 @@ export function Dashboard({
             title: subtask.title,
             type: "subtask",
           })
+          setIsConfirmOpen(true)
           return
         }
       }
@@ -229,6 +232,7 @@ export function Dashboard({
           taskId,
           title: tag.name,
         })
+        setIsConfirmOpen(true)
       }
     },
     [tasks]
@@ -237,8 +241,8 @@ export function Dashboard({
   return (
     <React.Fragment>
       <ConfirmationModal
-        open={!!confirmData}
-        onOpenChange={(open) => !open && setConfirmData(null)}
+        open={isConfirmOpen}
+        onOpenChange={setIsConfirmOpen}
         onConfirm={handleConfirmAction}
         title={
           confirmData?.type === "task"
