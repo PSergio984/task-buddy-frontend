@@ -10,10 +10,12 @@ const storage = new Map<string, string>()
 
 vi.mock("idb-keyval", () => ({
   get: async (key: string) => {
+    await new Promise((r) => setTimeout(r, 5))
     const raw = storage.get(key)
     return raw ? JSON.parse(raw) : undefined
   },
   set: async (key: string, value: unknown) => {
+    await new Promise((r) => setTimeout(r, 5))
     storage.set(key, JSON.stringify(value))
   },
   del: async (key: string) => {
@@ -99,5 +101,29 @@ describe("sync-queue", () => {
     expect(await pendingMutationCount(99)).toBe(1)
     expect((await listMutations(USER))[0].id).toBe(1)
     expect((await listMutations(99))[0].id).toBe(2)
+  })
+
+  it("serializes concurrent enqueueMutation calls without dropping items", async () => {
+    await Promise.all([
+      enqueueMutation(USER, { ...base, id: 101 }),
+      enqueueMutation(USER, { ...base, id: 102 }),
+      enqueueMutation(USER, { ...base, id: 103 }),
+    ])
+
+    const all = await listMutations(USER)
+    expect(all.map((m) => m.id)).toEqual([101, 102, 103])
+  })
+
+  it("serializes concurrent enqueue and remove operations", async () => {
+    await enqueueMutation(USER, { ...base, id: 1 })
+    const initial = await listMutations(USER)
+
+    await Promise.all([
+      removeMutations(USER, [initial[0].queueId]),
+      enqueueMutation(USER, { ...base, id: 2 }),
+    ])
+
+    const remaining = await listMutations(USER)
+    expect(remaining.map((m) => m.id)).toEqual([2])
   })
 })

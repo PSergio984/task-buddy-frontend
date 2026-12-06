@@ -9,8 +9,10 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: 1 }, loading: false }),
 }))
 
+const mockToast = vi.fn()
+
 vi.mock("@/hooks/use-toast", () => ({
-  useToast: () => ({ toast: vi.fn() }),
+  useToast: () => ({ toast: mockToast }),
 }))
 
 vi.mock("@/lib/sync-queue", () => ({
@@ -109,5 +111,34 @@ describe("SyncProvider triggerFlush", () => {
     })
 
     expect(flushSync).not.toHaveBeenCalled()
+  })
+
+  it("continues flushing remaining batches when retryAfterSec is null and mutations remain (>500 items)", async () => {
+    let remaining = 600
+    vi.mocked(pendingMutationCount).mockImplementation(async () => remaining)
+    vi.mocked(flushSync).mockImplementation(async () => {
+      remaining = Math.max(0, remaining - 500)
+      return EMPTY_RESULT
+    })
+
+    renderWithProvider()
+
+    await vi.waitFor(() => {
+      expect(flushSync).toHaveBeenCalledTimes(2)
+    })
+    expect(remaining).toBe(0)
+  })
+
+  it("does not loop when flushSync rejects with an error while mutations remain", async () => {
+    vi.mocked(pendingMutationCount).mockResolvedValue(5)
+    vi.mocked(flushSync).mockRejectedValue(new Error("500 internal error"))
+
+    renderWithProvider()
+
+    await vi.waitFor(() => {
+      expect(flushSync).toHaveBeenCalledTimes(1)
+    })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(flushSync).toHaveBeenCalledTimes(1)
   })
 })

@@ -179,15 +179,16 @@ export function SyncProvider({
     })
   }, [userId])
 
-  const refreshPendingCount = useCallback(async () => {
+  const refreshPendingCount = useCallback(async (): Promise<number> => {
     if (userId === null) {
       setPendingCount(0)
       pendingCountRef.current = 0
-      return
+      return 0
     }
     const count = await pendingMutationCount(userId)
     setPendingCount(count)
     pendingCountRef.current = count
+    return count
   }, [userId])
 
   const scheduleRetry = useCallback((retryAfterSec: number) => {
@@ -210,6 +211,7 @@ export function SyncProvider({
     if (count === 0 || !navigator.onLine) return
     flushingRef.current = true
     setIsSyncing(true)
+    let shouldDrainNextBatch = false
     try {
       const result = await flushSync({
         isOnline: () => navigator.onLine,
@@ -226,6 +228,7 @@ export function SyncProvider({
           return response.data
         },
       })
+      shouldDrainNextBatch = result.retryAfterSec === null
       if (result.since) {
         sinceRef.current = result.since
       }
@@ -280,8 +283,14 @@ export function SyncProvider({
     } finally {
       flushingRef.current = false
       setIsSyncing(false)
-      await refreshPendingCount()
-      if (pendingFlushRef.current) {
+      const remaining = await refreshPendingCount()
+      if (
+        pendingFlushRef.current ||
+        (shouldDrainNextBatch &&
+          remaining > 0 &&
+          remaining < count &&
+          navigator.onLine)
+      ) {
         pendingFlushRef.current = false
         void triggerFlush()
       }
