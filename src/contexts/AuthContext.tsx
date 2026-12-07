@@ -5,6 +5,7 @@ import {
   useCallback,
   useMemo,
   useEffect,
+  useRef,
   type ReactNode,
 } from "react"
 import { api } from "@/lib/api"
@@ -60,11 +61,16 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [error, setError] = useState<string | null>(null)
 
   const userId = user?.id ?? null
+  const userIdRef = useRef(userId)
+  useEffect(() => {
+    userIdRef.current = userId
+  }, [userId])
 
   const logout = useCallback(async () => {
     // Capture before clearing state: the queued offline mutations are
     // per-account, and re-logging into the same account must not resurrect
     // stale edits the user thought were discarded.
+    const currentUserId = userIdRef.current
     await Promise.resolve()
     try {
       await api.post("/api/v1/users/logout", {})
@@ -78,13 +84,10 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     setError(null)
     safeLocalStorageRemove(USER_STORAGE_KEY)
     queryClient.clear()
-    if (userId !== null) {
-      void clearMutations(userId)
+    if (currentUserId !== null) {
+      void clearMutations(currentUserId)
     }
-    // Deps MUST be the primitive id, not the user object: AuthContext's mount
-    // effect re-runs on logout identity changes, and a new user object per
-    // refreshUser would loop refreshUser -> setUser -> re-render forever.
-  }, [userId])
+  }, [])
 
   const refreshUser = useCallback(async (): Promise<AuthUser | null> => {
     await Promise.resolve()

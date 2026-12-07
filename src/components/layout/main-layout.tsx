@@ -35,6 +35,13 @@ export function MainLayout() {
   const currentView = rawView === "dashboard" || !rawView ? "tasks" : rawView
 
   const handleSelectView = (viewId: string) => {
+    if (viewId === "rooms") {
+      toast({
+        title: "Focus Rooms",
+        description: "Focus Rooms are coming soon.",
+      })
+      return
+    }
     navigate(`/${viewId}`)
   }
 

@@ -213,12 +213,7 @@ export function useCreateTask() {
         queryClient.setQueryData(queryKey, previousTasks)
       })
     },
-    onSettled: (result) => {
-      if ((result as { queued?: boolean } | null | undefined)?.queued) {
-        // Offline: a refetch would overwrite the optimistic value with
-        // pre-change server state; the flush's delta merge reconciles later.
-        return
-      }
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] })
       queryClient.invalidateQueries({ queryKey: ["stats"] })
     },
@@ -681,12 +676,7 @@ export function useCreateSubtask() {
         queryClient.setQueryData(queryKey, previousTask)
       })
     },
-    onSettled: (result) => {
-      if ((result as { queued?: boolean } | null | undefined)?.queued) {
-        // Offline: a refetch would overwrite the optimistic value with
-        // pre-change server state; the flush's delta merge reconciles later.
-        return
-      }
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] })
       queryClient.invalidateQueries({ queryKey: ["stats"] })
       queryClient.invalidateQueries({ queryKey: ["task"] })
@@ -739,12 +729,7 @@ export function useReorderSubtasks() {
         queryClient.setQueryData(queryKey, previousTask)
       })
     },
-    onSettled: (result) => {
-      if ((result as { queued?: boolean } | null | undefined)?.queued) {
-        // Offline: a refetch would overwrite the optimistic value with
-        // pre-change server state; the flush's delta merge reconciles later.
-        return
-      }
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] })
       queryClient.invalidateQueries({ queryKey: ["stats"] })
       queryClient.invalidateQueries({ queryKey: ["task"] })

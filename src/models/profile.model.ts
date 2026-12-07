@@ -1,5 +1,4 @@
-import axios from "axios"
-import { API_BASE_URL } from "@/lib/config"
+import { api } from "@/lib/api"
 import {
   sanitizeUsername,
   sanitizePassword,
@@ -149,21 +148,13 @@ export function validateUsernameInput(
 export const profileApi = {
   updateUsername: async (username: string) => {
     const sanitized = sanitizeUsername(username)
-    await axios.patch(
-      `${API_BASE_URL}/api/v1/users/me/username`,
-      { username: sanitized },
-      { withCredentials: true }
-    )
+    await api.patch("/api/v1/users/me/username", { username: sanitized })
   },
   updatePassword: async (currentPassword: string, newPassword: string) => {
-    await axios.patch(
-      `${API_BASE_URL}/api/v1/users/me/password`,
-      {
-        current_password: sanitizePassword(currentPassword),
-        new_password: sanitizePassword(newPassword),
-      },
-      { withCredentials: true }
-    )
+    await api.patch("/api/v1/users/me/password", {
+      current_password: sanitizePassword(currentPassword),
+      new_password: sanitizePassword(newPassword),
+    })
   },
 }
 

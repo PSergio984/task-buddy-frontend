@@ -1,11 +1,15 @@
-import { useState, useMemo, useCallback } from "react"
+import { useState, useMemo, useCallback, useEffect } from "react"
 import { useFilters } from "@/contexts/FilterContext"
 import type { Task } from "@/lib/api"
-import { parseISO, isToday, startOfToday } from "date-fns"
+import { parseISO, isToday, startOfToday, format } from "date-fns"
 
 type SortMode = "priority" | "due_date" | "alpha"
 
 const PRIORITY_ORDER = { HIGH: 0, MEDIUM: 1, LOW: 2 }
+
+function getLocalDayKey(): string {
+  return format(new Date(), "yyyy-MM-dd")
+}
 
 export function useTaskFilters(tasks: Task[]) {
   const { activeSidebarFilter, selectedPriorities, setSelectedPriorities } =
@@ -13,10 +17,25 @@ export function useTaskFilters(tasks: Task[]) {
 
   const [searchQuery, setSearchQuery] = useState("")
   const [sortBy, setSortBy] = useState<SortMode>("priority")
+  const [dayKey, setDayKey] = useState(getLocalDayKey)
+
+  useEffect(() => {
+    const syncDay = () => {
+      const next = getLocalDayKey()
+      setDayKey((prev) => (prev === next ? prev : next))
+    }
+    const interval = setInterval(syncDay, 60_000)
+    window.addEventListener("focus", syncDay)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener("focus", syncDay)
+    }
+  }, [])
 
   const today = useMemo(() => {
+    void dayKey
     return startOfToday()
-  }, [])
+  }, [dayKey])
 
   const next7Days = useMemo(() => {
     const d = new Date(today)
