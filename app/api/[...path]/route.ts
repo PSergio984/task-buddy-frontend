@@ -48,13 +48,13 @@ async function handler(
     if (value) headers.set(name, value)
   }
 
-  const body =
-    request.method === "GET" || request.method === "HEAD"
-      ? undefined
-      : await request.arrayBuffer()
-
   let upstream: Response
   try {
+    const body =
+      request.method === "GET" || request.method === "HEAD"
+        ? undefined
+        : await request.arrayBuffer()
+
     upstream = await fetch(BACKEND_URL + backendPath, {
       method: request.method,
       headers,
@@ -69,6 +69,7 @@ async function handler(
     ) {
       return new NextResponse(null, { status: 499 })
     }
+    console.error("Upstream fetch failed:", backendPath, err)
     return NextResponse.json(
       { detail: "Upstream backend unavailable" },
       { status: 502 }

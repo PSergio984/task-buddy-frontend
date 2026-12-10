@@ -76,11 +76,11 @@ describe("Next.js /api/[...path] proxy route", () => {
     expect(options.signal).toBe(controller.signal)
   })
 
-  it("returns 502 JSON when upstream fetch fails with a network error", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValue(new TypeError("fetch failed: ECONNREFUSED"))
+  it("returns 502 JSON and logs error when upstream fetch fails with a network error", async () => {
+    const networkErr = new TypeError("fetch failed: ECONNREFUSED")
+    const fetchMock = vi.fn().mockRejectedValue(networkErr)
     globalThis.fetch = fetchMock as typeof fetch
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
 
     const req = makeRequest("http://localhost:3000/api/v1/users/me")
     const res = await GET(req, {
@@ -91,6 +91,11 @@ describe("Next.js /api/[...path] proxy route", () => {
     await expect(res.json()).resolves.toEqual({
       detail: "Upstream backend unavailable",
     })
+    expect(errorSpy).toHaveBeenCalledWith(
+      "Upstream fetch failed:",
+      "/api/v1/users/me",
+      networkErr
+    )
   })
 
   it("returns 499 cleanly when upstream fetch rejects due to request abort", async () => {
@@ -104,6 +109,7 @@ describe("Next.js /api/[...path] proxy route", () => {
       return Promise.reject(abortError)
     })
     globalThis.fetch = fetchMock as typeof fetch
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
 
     const req = makeRequest("http://localhost:3000/api/v1/tasks/", {
       signal: controller.signal,
@@ -113,5 +119,32 @@ describe("Next.js /api/[...path] proxy route", () => {
     })
 
     expect(res.status).toBe(499)
+    expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it("returns 499 cleanly when client aborts while reading request body", async () => {
+    const controller = new AbortController()
+    const abortError = new DOMException(
+      "The operation was aborted.",
+      "AbortError"
+    )
+    const fetchMock = vi.fn()
+    globalThis.fetch = fetchMock as typeof fetch
+
+    const req = makeRequest("http://localhost:3000/api/v1/tasks/", {
+      method: "POST",
+      signal: controller.signal,
+    })
+    vi.spyOn(req, "arrayBuffer").mockImplementation(() => {
+      controller.abort()
+      return Promise.reject(abortError)
+    })
+
+    const res = await POST(req, {
+      params: Promise.resolve({ path: ["v1", "tasks"] }),
+    })
+
+    expect(res.status).toBe(499)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

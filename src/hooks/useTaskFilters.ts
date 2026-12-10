@@ -24,11 +24,16 @@ export function useTaskFilters(tasks: Task[]) {
       const next = getLocalDayKey()
       setDayKey((prev) => (prev === next ? prev : next))
     }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") syncDay()
+    }
     const interval = setInterval(syncDay, 60_000)
     window.addEventListener("focus", syncDay)
+    document.addEventListener("visibilitychange", onVisible)
     return () => {
       clearInterval(interval)
       window.removeEventListener("focus", syncDay)
+      document.removeEventListener("visibilitychange", onVisible)
     }
   }, [])
 

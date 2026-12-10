@@ -57,4 +57,28 @@ describe("useTaskFilters midnight rollover", () => {
 
     expect(result.current.sortedTasks.map((t) => t.id)).toEqual([2])
   })
+
+  it("recomputes upcoming window on visibilitychange when returning to visible after midnight", () => {
+    vi.setSystemTime(new Date(2026, 11, 10, 23, 59, 0))
+    const tasks = [
+      makeTask(1, "Dec 10 task", "2026-12-10T12:00:00"),
+      makeTask(2, "Dec 17 task", "2026-12-17T12:00:00"),
+    ]
+
+    const { result } = renderHook(() => useTaskFilters(tasks))
+    expect(result.current.sortedTasks.map((t) => t.id)).toEqual([1])
+
+    // Advance system clock past midnight without firing the 60s interval
+    vi.setSystemTime(new Date(2026, 11, 11, 8, 0, 0))
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    })
+
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+
+    expect(result.current.sortedTasks.map((t) => t.id)).toEqual([2])
+  })
 })

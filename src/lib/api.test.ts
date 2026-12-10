@@ -39,8 +39,7 @@ describe("api interceptors & notificationsApi", () => {
       }
     )
 
-    expect(typeof sentKey).toBe("string")
-    expect((sentKey as string).length).toBeGreaterThan(10)
+    expect(sentKey).toBe("07070707-0707-4707-8707-070707070707")
     subtleSpy.mockRestore()
   })
 

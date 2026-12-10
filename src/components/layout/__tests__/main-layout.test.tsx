@@ -99,6 +99,9 @@ describe("MainLayout Integration with FloatingSidebar", () => {
 
     const roomsBtn = screen.getByRole("button", { name: /Rooms/i })
     fireEvent.click(roomsBtn)
-    expect(window.location.pathname).not.toBe("/rooms")
+    expect(screen.getByRole("button", { name: /Focus/i })).toHaveAttribute(
+      "aria-current",
+      "page"
+    )
   })
 })

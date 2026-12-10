@@ -104,8 +104,13 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       if (axios.isAxiosError(err)) {
         if (err.response?.status === 401) {
           // Token is invalid/expired or not present
+          const expiredUserId = userIdRef.current
           setUser(null)
           safeLocalStorageRemove(USER_STORAGE_KEY)
+          queryClient.clear()
+          if (expiredUserId !== null) {
+            void clearMutations(expiredUserId)
+          }
         } else {
           setError(
             (err.response?.data as { detail?: string })?.detail ||
@@ -175,6 +180,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         }
         setUser(nextUser)
         safeLocalStorageSet(USER_STORAGE_KEY, JSON.stringify(nextUser))
+        await refreshUser()
       } catch (err) {
         setError(getAuthErrorMessage(err, "Login failed."))
         throw err
@@ -182,7 +188,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         setLoading(false)
       }
     },
-    []
+    [refreshUser]
   )
 
   const register = useCallback(
@@ -204,6 +210,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         if (nextUser) {
           setUser(nextUser)
           safeLocalStorageSet(USER_STORAGE_KEY, JSON.stringify(nextUser))
+          await refreshUser()
         }
         setError(null)
       } catch (err) {
@@ -213,7 +220,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         setLoading(false)
       }
     },
-    []
+    [refreshUser]
   )
   const value = useMemo(
     () => ({

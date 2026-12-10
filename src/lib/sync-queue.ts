@@ -22,7 +22,12 @@ function queueKey(userId: UserId): string {
 let tail: Promise<unknown> = Promise.resolve()
 
 function serialized<T>(op: () => Promise<T>): Promise<T> {
-  const run = tail.then(op)
+  const run = tail.then(async () => {
+    if (typeof navigator !== "undefined" && navigator.locks?.request) {
+      return (await navigator.locks.request("task-buddy-sync-queue", op)) as T
+    }
+    return op()
+  })
   tail = run.catch(() => {})
   return run
 }

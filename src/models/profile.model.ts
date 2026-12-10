@@ -148,13 +148,21 @@ export function validateUsernameInput(
 export const profileApi = {
   updateUsername: async (username: string) => {
     const sanitized = sanitizeUsername(username)
-    await api.patch("/api/v1/users/me/username", { username: sanitized })
+    await api.patch(
+      "/api/v1/users/me/username",
+      { username: sanitized },
+      { skipRateLimitToast: true }
+    )
   },
   updatePassword: async (currentPassword: string, newPassword: string) => {
-    await api.patch("/api/v1/users/me/password", {
-      current_password: sanitizePassword(currentPassword),
-      new_password: sanitizePassword(newPassword),
-    })
+    await api.patch(
+      "/api/v1/users/me/password",
+      {
+        current_password: sanitizePassword(currentPassword),
+        new_password: sanitizePassword(newPassword),
+      },
+      { skipRateLimitToast: true }
+    )
   },
 }
 

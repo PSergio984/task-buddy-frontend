@@ -126,4 +126,29 @@ describe("sync-queue", () => {
     const remaining = await listMutations(USER)
     expect(remaining.map((m) => m.id)).toEqual([2])
   })
+
+  it("acquires navigator.locks when available to guard cross-tab writes", async () => {
+    const requestMock = vi.fn(
+      async (_name: string, callback: () => Promise<unknown>) => callback()
+    )
+    const originalLocks = navigator.locks
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: { request: requestMock },
+    })
+
+    try {
+      await enqueueMutation(USER, { ...base, id: 55 })
+      expect(requestMock).toHaveBeenCalledWith(
+        "task-buddy-sync-queue",
+        expect.any(Function)
+      )
+      expect((await listMutations(USER)).map((m) => m.id)).toEqual([55])
+    } finally {
+      Object.defineProperty(navigator, "locks", {
+        configurable: true,
+        value: originalLocks,
+      })
+    }
+  })
 })
