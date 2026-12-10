@@ -312,6 +312,7 @@ describe("useProfileViewModel", () => {
       await result.current.username.update()
     })
 
+    expect(profileApi.updateUsername).toHaveBeenCalledWith("new_cool_name")
     expect(logoutMock).not.toHaveBeenCalled()
     expect(toastMock).not.toHaveBeenCalled()
   })

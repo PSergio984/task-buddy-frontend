@@ -18,8 +18,11 @@ describe("use-toast reducer", () => {
       toast: { id: "3", title: "Dismissed 3", open: true },
     })
 
-    // Dismiss toast 3 (remains in state with open: false until removal timer fires)
-    state = reducer(state, { type: "DISMISS_TOAST", toastId: "3" })
+    // Mark toast 3 closed without scheduling an unmanaged removal timer
+    state = reducer(state, {
+      type: "UPDATE_TOAST",
+      toast: { id: "3", open: false },
+    })
 
     // Adding toast 4 should evict dismissed toast 3, not active toast 1
     state = reducer(state, {
