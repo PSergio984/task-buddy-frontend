@@ -1,5 +1,4 @@
 import axios from "axios"
-import type { InternalAxiosRequestConfig } from "axios"
 import { toast } from "@/hooks/use-toast"
 import { API_BASE_URL } from "@/lib/config"
 import { createUuid } from "@/lib/utils"
@@ -20,55 +19,16 @@ export const api = axios.create({
 
 export const createIdempotencyKey = () => createUuid()
 
-// Helper to generate an idempotency key (unique per request)
-async function generateIdempotencyKey(
-  config: InternalAxiosRequestConfig
-): Promise<string> {
-  const nonce = createIdempotencyKey()
-
-  // Robust payload construction
-  const dataPart = (() => {
-    if (!config.data) return "null"
-    if (config.data instanceof FormData) return "[form-data]"
-    if (config.data instanceof URLSearchParams) return config.data.toString()
-    try {
-      return JSON.stringify(config.data)
-    } catch {
-      return "[complex-data]"
-    }
-  })()
-
-  const paramsPart = (() => {
-    if (!config.params) return "null"
-    if (config.params instanceof URLSearchParams)
-      return config.params.toString()
-    try {
-      return JSON.stringify(config.params)
-    } catch {
-      return "[complex-params]"
-    }
-  })()
-
-  const payload = `${config.method?.toLowerCase()}|${config.url}|${dataPart}|${paramsPart}|${nonce}`
-  const msgUint8 = new TextEncoder().encode(payload)
-  const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8)
-  const hashArray = Array.from(new Uint8Array(hashBuffer))
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("")
-}
 // Add a request interceptor for idempotency (POST-only)
-api.interceptors.request.use(async (config) => {
+api.interceptors.request.use((config) => {
   // Only POST creates need idempotency protection against accidental double-submission.
   // PUT/PATCH/DELETE are excluded: the same URL+body can legitimately represent
   // different state transitions (e.g. toggling a checkbox on and off).
-  if (config.method?.toLowerCase() === "post") {
-    try {
-      if (!config.headers["X-Idempotency-Key"]) {
-        config.headers["X-Idempotency-Key"] =
-          await generateIdempotencyKey(config)
-      }
-    } catch (error) {
-      console.error("Failed to generate idempotency key:", error)
-    }
+  if (
+    config.method?.toLowerCase() === "post" &&
+    !config.headers["X-Idempotency-Key"]
+  ) {
+    config.headers["X-Idempotency-Key"] = createIdempotencyKey()
   }
   return config
 })
@@ -77,10 +37,14 @@ api.interceptors.request.use(async (config) => {
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    // Prevent infinite loop: don't trigger logout if the request that failed was already a logout request
-    const isLogoutRequest = error.config?.url?.endsWith("/api/v1/users/logout")
+    // Prevent infinite loop or spurious logout POSTs: don't trigger logout if
+    // the request was already a logout or an unauthenticated session check.
+    const reqUrl = error.config?.url as string | undefined
+    const isExemptAuthCheck =
+      reqUrl?.endsWith("/api/v1/users/logout") ||
+      reqUrl?.endsWith("/api/v1/users/me")
 
-    if (error.response?.status === 401 && !isLogoutRequest) {
+    if (error.response?.status === 401 && !isExemptAuthCheck) {
       // Dispatch a custom event to notify AuthContext
       globalThis.dispatchEvent(new CustomEvent("auth:unauthorized"))
     }
@@ -1357,9 +1321,16 @@ export const notificationsApi = {
     offset?: number
     read?: boolean
   }) => {
+    const queryParams = params
+      ? {
+          ...(params.limit !== undefined ? { limit: params.limit } : {}),
+          ...(params.offset !== undefined ? { skip: params.offset } : {}),
+          ...(params.read !== undefined ? { is_read: params.read } : {}),
+        }
+      : undefined
     const response = await api.get<
       Notification[] | { items: Notification[]; total: number }
-    >("/api/v1/notifications/", { params })
+    >("/api/v1/notifications/", { params: queryParams })
     const data = response.data
     return Array.isArray(data) ? { items: data, total: data.length } : data
   },

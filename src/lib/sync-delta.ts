@@ -54,7 +54,9 @@ function mergeById(
     if (Number.isFinite(id)) byId.set(id, item)
   }
   for (const item of incoming) {
-    byId.set(Number(item.id), item)
+    const id = Number(item.id)
+    const prev = Number.isFinite(id) ? byId.get(id) : undefined
+    byId.set(id, prev ? { ...prev, ...item } : item)
   }
   return [...byId.values()]
 }

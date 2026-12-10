@@ -1,8 +1,11 @@
-import { renderHook, act } from "@testing-library/react"
+import { renderHook, act, waitFor } from "@testing-library/react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import type { ReactNode } from "react"
+import axios from "axios"
 import { AuthProvider, useAuth } from "./AuthContext"
 import { api } from "@/lib/api"
+import { queryClient } from "@/lib/query-client"
+import { clearMutations } from "@/lib/sync-queue"
 
 vi.mock("@/lib/api", () => ({
   api: {
@@ -27,12 +30,20 @@ describe("AuthContext", () => {
     globalThis.localStorage.clear()
   })
 
-  it("submits email with preserved plus tags to token endpoint", async () => {
+  it("submits email with preserved plus tags to token endpoint and refreshes profile", async () => {
     const postSpy = vi.spyOn(api, "post").mockResolvedValueOnce({
       data: {
         id: "user-123",
         username: "user+tag@example.com",
         email: "user+tag@example.com",
+      },
+    })
+    const getSpy = vi.spyOn(api, "get").mockResolvedValue({
+      data: {
+        id: "user-123",
+        username: "user+tag@example.com",
+        email: "user+tag@example.com",
+        confirmed: true,
       },
     })
 
@@ -57,5 +68,34 @@ describe("AuthContext", () => {
       "user+tag@example.com"
     )
     expect((body as URLSearchParams).get("password")).toBe("SecretPassword123!")
+    expect(getSpy).toHaveBeenCalledWith("/api/v1/users/me")
+    expect(result.current.user?.email_confirmed).toBe(true)
+  })
+
+  it("clears query cache and queued mutations when startup refreshUser returns 401 for an expired session", async () => {
+    globalThis.localStorage.setItem(
+      "auth_user",
+      JSON.stringify({ id: "expired-user-1", username: "stale" })
+    )
+    const unauthorizedErr = Object.assign(new Error("Unauthorized"), {
+      isAxiosError: true,
+      response: { status: 401, data: {} },
+    })
+    vi.spyOn(axios, "isAxiosError").mockReturnValue(true)
+    vi.spyOn(api, "get").mockRejectedValueOnce(unauthorizedErr)
+
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <AuthProvider>{children}</AuthProvider>
+    )
+
+    const { result } = renderHook(() => useAuth(), { wrapper })
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.user).toBeNull()
+    expect(queryClient.clear).toHaveBeenCalled()
+    expect(clearMutations).toHaveBeenCalledWith("expired-user-1")
   })
 })

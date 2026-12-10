@@ -22,7 +22,7 @@ export function validateEmailFormat(email: string): boolean {
 
 export const authApi = {
   forgotPassword: async (email: string) => {
-    return api.post("/api/v1/users/forgot-password/", {
+    return api.post("/api/v1/users/forgot-password", {
       email: sanitizeEmail(email),
     })
   },

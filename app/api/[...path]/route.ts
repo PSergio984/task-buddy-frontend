@@ -10,6 +10,8 @@ const FORWARD_HEADERS = [
   "accept",
   "if-match",
   "prefer",
+  "origin",
+  "referer",
   // Trusted proxy chain: Vercel (prod) overwrites x-forwarded-for with the
   // real client IP before this handler runs; local dev is single-user.
   "x-forwarded-for",
@@ -46,17 +48,33 @@ async function handler(
     if (value) headers.set(name, value)
   }
 
-  const body =
-    request.method === "GET" || request.method === "HEAD"
-      ? undefined
-      : await request.arrayBuffer()
+  let upstream: Response
+  try {
+    const body =
+      request.method === "GET" || request.method === "HEAD"
+        ? undefined
+        : await request.arrayBuffer()
 
-  const upstream = await fetch(BACKEND_URL + backendPath, {
-    method: request.method,
-    headers,
-    body,
-    redirect: "follow",
-  })
+    upstream = await fetch(BACKEND_URL + backendPath, {
+      method: request.method,
+      headers,
+      body,
+      redirect: "follow",
+      signal: request.signal,
+    })
+  } catch (err) {
+    if (
+      request.signal.aborted ||
+      (err instanceof Error && err.name === "AbortError")
+    ) {
+      return new NextResponse(null, { status: 499 })
+    }
+    console.error("Upstream fetch failed:", backendPath, err)
+    return NextResponse.json(
+      { detail: "Upstream backend unavailable" },
+      { status: 502 }
+    )
+  }
 
   const responseHeaders = new Headers()
   for (const [name, value] of upstream.headers) {

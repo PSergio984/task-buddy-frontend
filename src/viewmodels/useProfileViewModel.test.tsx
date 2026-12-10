@@ -292,4 +292,28 @@ describe("useProfileViewModel", () => {
       })
     )
   })
+
+  it("does not trigger duplicate logout or error toast on 401 during profile updates", async () => {
+    const unauthorizedErr = Object.assign(new Error("Unauthorized"), {
+      isAxiosError: true,
+      response: { status: 401 },
+    })
+    vi.spyOn(profileApi, "updateUsername").mockRejectedValueOnce(
+      unauthorizedErr
+    )
+
+    const { result } = renderHook(() => useProfileViewModel())
+
+    act(() => {
+      result.current.username.setDraft("new_cool_name")
+    })
+
+    await act(async () => {
+      await result.current.username.update()
+    })
+
+    expect(profileApi.updateUsername).toHaveBeenCalledWith("new_cool_name")
+    expect(logoutMock).not.toHaveBeenCalled()
+    expect(toastMock).not.toHaveBeenCalled()
+  })
 })

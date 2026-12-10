@@ -93,6 +93,9 @@ describe("FloatingSidebar", () => {
 
     fireEvent.click(screen.getByText("Theme"))
     expect(handleToggleTheme).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole("button", { name: /Theme/i }).tagName).toBe(
+      "BUTTON"
+    )
   })
 
   it("renders audio row with animated bars and LO-FI badge", () => {

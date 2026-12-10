@@ -43,6 +43,34 @@ describe("applyDeltaToCache", () => {
     })
   })
 
+  it("preserves existing tags and nested subtasks when incoming delta task omits them", () => {
+    const existingTasks = [
+      {
+        id: 1,
+        title: "Old title",
+        completed: false,
+        tags: [{ id: 7, name: "urgent" }],
+        subtasks: [{ id: 9, task_id: 1, title: "Keep sub", completed: false }],
+      },
+    ]
+    const partialDelta: SyncDelta = {
+      tasks: [{ id: 1, title: "New title", completed: true }],
+      subtasks: [],
+      projects: [],
+    }
+    const result = applyDeltaToCache(
+      { tasks: existingTasks, projects: [] },
+      partialDelta
+    )
+    expect(result.tasks[0]).toMatchObject({
+      id: 1,
+      title: "New title",
+      completed: true,
+      tags: [{ id: 7, name: "urgent" }],
+      subtasks: [{ id: 9, task_id: 1, title: "Keep sub", completed: false }],
+    })
+  })
+
   it("appends delta tasks that are not in the list yet", () => {
     const result = applyDeltaToCache({ tasks: [], projects: [] }, delta)
     expect(result.tasks).toHaveLength(1)

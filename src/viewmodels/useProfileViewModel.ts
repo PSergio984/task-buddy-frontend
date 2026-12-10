@@ -17,7 +17,7 @@ import {
 } from "@/models/profile.model"
 
 export function useProfileViewModel() {
-  const { user, refreshUser, logout } = useAuth()
+  const { user, refreshUser } = useAuth()
   const { toast } = useToast()
   const { timeFormat, setTimeFormat } = useSettings()
   const preferences = useUserPreferences(user?.id ?? "default")
@@ -57,7 +57,6 @@ export function useProfileViewModel() {
       })
     } catch (err: unknown) {
       if (axios.isAxiosError(err) && err.response?.status === 401) {
-        await logout()
         return
       }
       toast({
@@ -119,7 +118,6 @@ export function useProfileViewModel() {
       })
     } catch (err: unknown) {
       if (axios.isAxiosError(err) && err.response?.status === 401) {
-        await logout()
         return
       }
       toast({

@@ -5,6 +5,7 @@ import {
   useCallback,
   useMemo,
   useEffect,
+  useRef,
   type ReactNode,
 } from "react"
 import { api } from "@/lib/api"
@@ -60,11 +61,16 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [error, setError] = useState<string | null>(null)
 
   const userId = user?.id ?? null
+  const userIdRef = useRef(userId)
+  useEffect(() => {
+    userIdRef.current = userId
+  }, [userId])
 
   const logout = useCallback(async () => {
     // Capture before clearing state: the queued offline mutations are
     // per-account, and re-logging into the same account must not resurrect
     // stale edits the user thought were discarded.
+    const currentUserId = userIdRef.current
     await Promise.resolve()
     try {
       await api.post("/api/v1/users/logout", {})
@@ -78,13 +84,10 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     setError(null)
     safeLocalStorageRemove(USER_STORAGE_KEY)
     queryClient.clear()
-    if (userId !== null) {
-      void clearMutations(userId)
+    if (currentUserId !== null) {
+      void clearMutations(currentUserId)
     }
-    // Deps MUST be the primitive id, not the user object: AuthContext's mount
-    // effect re-runs on logout identity changes, and a new user object per
-    // refreshUser would loop refreshUser -> setUser -> re-render forever.
-  }, [userId])
+  }, [])
 
   const refreshUser = useCallback(async (): Promise<AuthUser | null> => {
     await Promise.resolve()
@@ -101,8 +104,13 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       if (axios.isAxiosError(err)) {
         if (err.response?.status === 401) {
           // Token is invalid/expired or not present
+          const expiredUserId = userIdRef.current
           setUser(null)
           safeLocalStorageRemove(USER_STORAGE_KEY)
+          queryClient.clear()
+          if (expiredUserId !== null) {
+            void clearMutations(expiredUserId)
+          }
         } else {
           setError(
             (err.response?.data as { detail?: string })?.detail ||
@@ -172,6 +180,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         }
         setUser(nextUser)
         safeLocalStorageSet(USER_STORAGE_KEY, JSON.stringify(nextUser))
+        await refreshUser()
       } catch (err) {
         setError(getAuthErrorMessage(err, "Login failed."))
         throw err
@@ -179,7 +188,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         setLoading(false)
       }
     },
-    []
+    [refreshUser]
   )
 
   const register = useCallback(
@@ -201,6 +210,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         if (nextUser) {
           setUser(nextUser)
           safeLocalStorageSet(USER_STORAGE_KEY, JSON.stringify(nextUser))
+          await refreshUser()
         }
         setError(null)
       } catch (err) {
@@ -210,7 +220,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
         setLoading(false)
       }
     },
-    []
+    [refreshUser]
   )
   const value = useMemo(
     () => ({

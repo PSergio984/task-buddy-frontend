@@ -261,14 +261,10 @@ export function FloatingSidebar({
       {/* Bottom Dock Card */}
       <div className="dock-island-card flex shrink-0 flex-col gap-0.5 rounded-[16px] border border-[var(--gray-200)] border-gray-200 bg-[var(--bg)] bg-bg p-1.5 shadow-sm">
         {/* Theme Row */}
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
           onClick={onToggleTheme}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") onToggleTheme?.()
-          }}
-          className="dock-row-item flex h-[34px] cursor-pointer items-center justify-between rounded-[6px] px-2.5 text-[12.5px] font-medium text-[var(--gray-500)] transition-colors hover:bg-[var(--gray-50)] hover:text-[var(--ink)]"
+          className="dock-row-item flex h-[34px] w-full cursor-pointer items-center justify-between rounded-[6px] px-2.5 text-left text-[12.5px] font-medium text-[var(--gray-500)] transition-colors hover:bg-[var(--gray-50)] hover:text-[var(--ink)]"
         >
           <div className="dock-row-left flex items-center gap-2.5">
             {isDark ? (
@@ -300,7 +296,7 @@ export function FloatingSidebar({
               DARK
             </span>
           </div>
-        </div>
+        </button>
 
         {/* Audio Row */}
         <div className="dock-row-item flex h-[34px] items-center justify-between rounded-[6px] px-2.5 text-[12.5px] font-medium text-[var(--gray-500)] transition-colors">

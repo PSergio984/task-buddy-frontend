@@ -96,5 +96,12 @@ describe("MainLayout Integration with FloatingSidebar", () => {
     expect(focusBtn).toBeInTheDocument()
     fireEvent.click(focusBtn)
     expect(document.querySelector(".main-island")).toBeInTheDocument()
+
+    const roomsBtn = screen.getByRole("button", { name: /Rooms/i })
+    fireEvent.click(roomsBtn)
+    expect(screen.getByRole("button", { name: /Focus/i })).toHaveAttribute(
+      "aria-current",
+      "page"
+    )
   })
 })

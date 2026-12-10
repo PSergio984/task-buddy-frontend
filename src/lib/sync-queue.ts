@@ -19,38 +19,57 @@ function queueKey(userId: UserId): string {
   return `sync-pending-mutations:${userId}`
 }
 
-export async function listMutations(
-  userId: UserId
-): Promise<PendingMutation[]> {
+let tail: Promise<unknown> = Promise.resolve()
+
+function serialized<T>(op: () => Promise<T>): Promise<T> {
+  const run = tail.then(async () => {
+    if (typeof navigator !== "undefined" && navigator.locks?.request) {
+      return (await navigator.locks.request("task-buddy-sync-queue", op)) as T
+    }
+    return op()
+  })
+  tail = run.catch(() => {})
+  return run
+}
+
+async function readQueue(userId: UserId): Promise<PendingMutation[]> {
   const stored = await get<PendingMutation[]>(queueKey(userId))
   return Array.isArray(stored) ? stored : []
 }
 
-export async function enqueueMutation(
+export function listMutations(userId: UserId): Promise<PendingMutation[]> {
+  return serialized(() => readQueue(userId))
+}
+
+export function enqueueMutation(
   userId: UserId,
   mutation: Omit<PendingMutation, "queueId">
 ): Promise<void> {
-  const current = await listMutations(userId)
-  current.push({ ...mutation, queueId: createUuid() })
-  await set(queueKey(userId), current)
+  return serialized(async () => {
+    const current = await readQueue(userId)
+    current.push({ ...mutation, queueId: createUuid() })
+    await set(queueKey(userId), current)
+  })
 }
 
-export async function removeMutations(
+export function removeMutations(
   userId: UserId,
   queueIds: string[]
 ): Promise<void> {
-  const toRemove = new Set(queueIds)
-  const current = await listMutations(userId)
-  await set(
-    queueKey(userId),
-    current.filter((m) => !toRemove.has(m.queueId))
-  )
+  return serialized(async () => {
+    const toRemove = new Set(queueIds)
+    const current = await readQueue(userId)
+    await set(
+      queueKey(userId),
+      current.filter((m) => !toRemove.has(m.queueId))
+    )
+  })
 }
 
-export async function pendingMutationCount(userId: UserId): Promise<number> {
-  return (await listMutations(userId)).length
+export function pendingMutationCount(userId: UserId): Promise<number> {
+  return serialized(async () => (await readQueue(userId)).length)
 }
 
-export async function clearMutations(userId: UserId): Promise<void> {
-  await del(queueKey(userId))
+export function clearMutations(userId: UserId): Promise<void> {
+  return serialized(() => del(queueKey(userId)))
 }
