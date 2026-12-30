@@ -115,7 +115,8 @@ export function useDiaryViewModel() {
     isProfileLoading,
     isProfileError,
     isPending: !beyondHorizon && entriesQuery.isPending,
-    isError: !beyondHorizon && entriesQuery.isError,
+    isError:
+      !beyondHorizon && entriesQuery.isError && entriesQuery.data === undefined,
     entries,
     retentionPending: updateRetention.isPending,
     createStandup: handleCreateStandup,
