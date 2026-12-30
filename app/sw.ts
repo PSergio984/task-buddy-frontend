@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { defaultCache } from "@serwist/next/worker"
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist"
-import { Serwist } from "serwist"
+import { NetworkOnly, Serwist } from "serwist"
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -16,10 +16,26 @@ const serwist = new Serwist({
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: defaultCache,
+  runtimeCaching: [
+    // Authenticated responses must never reach Cache Storage: it outlives
+    // logout, so the next account could be served them. Offline reads come
+    // from the persisted React Query cache instead.
+    {
+      matcher: ({ url }) => url.pathname.startsWith("/api/"),
+      handler: new NetworkOnly(),
+    },
+    ...defaultCache,
+  ],
 })
 
 serwist.addEventListeners()
+
+// Purge the caches earlier versions stored API responses in.
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    Promise.all(["apis", "cross-origin"].map((name) => caches.delete(name)))
+  )
+})
 
 // Only these NotificationOptions may come from a push payload — everything
 // else (`data`, `image`, `requireInteraction`, arbitrary junk) stays ours so
