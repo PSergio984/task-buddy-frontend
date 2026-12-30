@@ -45,17 +45,19 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 const USER_STORAGE_KEY = "auth_user"
 
+function readStoredUser(): AuthUser | null {
+  const s = safeLocalStorageGet(USER_STORAGE_KEY)
+  if (!s) return null
+  try {
+    return JSON.parse(s) as AuthUser
+  } catch {
+    safeLocalStorageRemove(USER_STORAGE_KEY)
+    return null
+  }
+}
+
 export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
-  const [user, setUser] = useState<AuthUser | null>(() => {
-    const s = safeLocalStorageGet(USER_STORAGE_KEY)
-    if (!s) return null
-    try {
-      return JSON.parse(s) as AuthUser
-    } catch {
-      safeLocalStorageRemove(USER_STORAGE_KEY)
-      return null
-    }
-  })
+  const [user, setUser] = useState<AuthUser | null>(readStoredUser)
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -91,8 +93,12 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
 
   const refreshUser = useCallback(async (): Promise<AuthUser | null> => {
     await Promise.resolve()
+    // A slow response must not overwrite or sign out an account that replaced
+    // this one meanwhile. Storage, not state: login() stores before calling us.
+    const requestedId = readStoredUser()?.id
     try {
       const response = await api.get("/api/v1/users/me")
+      if (readStoredUser()?.id !== requestedId) return null
       const nextUser = normalizeAuthUser(response.data)
       if (nextUser) {
         setUser(nextUser)
@@ -101,6 +107,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       setError(null)
       return nextUser
     } catch (err: unknown) {
+      if (readStoredUser()?.id !== requestedId) return null
       if (axios.isAxiosError(err)) {
         if (err.response?.status === 401) {
           // Token is invalid/expired or not present
@@ -151,6 +158,20 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       globalThis.removeEventListener("auth:unauthorized", handleUnauthorized)
     }
   }, [refreshUser, logout])
+
+  // Tabs share one session cookie: when another tab signs out or switches
+  // account, this tab must follow instead of acting as the old account.
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== USER_STORAGE_KEY && event.key !== null) return
+      const nextUser = readStoredUser()
+      if ((nextUser?.id ?? null) === userIdRef.current) return
+      queryClient.clear()
+      setUser(nextUser)
+    }
+    globalThis.addEventListener("storage", handleStorage)
+    return () => globalThis.removeEventListener("storage", handleStorage)
+  }, [])
 
   const login = useCallback(
     async (credentials: { username: string; password: string }) => {
