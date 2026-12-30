@@ -161,8 +161,15 @@ export function SyncProvider({
   // Mirror of pendingCount for the conflict-clear timer: the badge must keep
   // showing "N pending · M conflicts" until the queue drains (audit #5).
   const pendingCountRef = useRef(0)
+  // The signed-in account, for async work that may outlive it.
+  const userIdRef = useRef(userId)
+  const flushAbortRef = useRef<AbortController | undefined>(undefined)
 
   useEffect(() => {
+    userIdRef.current = userId
+    // A stalled request would block this account's flushes, and its late 401
+    // would sign this account out.
+    flushAbortRef.current?.abort()
     sinceRef.current = null
     if (userId === null) {
       void Promise.resolve().then(() => {
@@ -173,6 +180,7 @@ export function SyncProvider({
       return
     }
     void pendingMutationCount(userId).then((count) => {
+      if (userIdRef.current !== userId) return
       setPendingCount(count)
       pendingCountRef.current = count
       setConflictCount(0)
@@ -186,8 +194,10 @@ export function SyncProvider({
       return 0
     }
     const count = await pendingMutationCount(userId)
-    setPendingCount(count)
-    pendingCountRef.current = count
+    if (userIdRef.current === userId) {
+      setPendingCount(count)
+      pendingCountRef.current = count
+    }
     return count
   }, [userId])
 
@@ -199,7 +209,7 @@ export function SyncProvider({
   }, [])
 
   const triggerFlush = useCallback(async () => {
-    if (userId === null) return
+    if (userId === null || userIdRef.current !== userId) return
     if (flushingRef.current) {
       // A trigger during an in-flight flush: remember it instead of dropping
       // it — the flush's finally re-runs us once the queue is inspectable
@@ -218,16 +228,24 @@ export function SyncProvider({
         since: sinceRef.current,
         userId,
         sendSync: async (request) => {
+          if (userIdRef.current !== userId) {
+            // The session cookie may now belong to another account.
+            throw new Error("Account changed before the sync was sent.")
+          }
+          const controller = new AbortController()
+          flushAbortRef.current = controller
           const response = await api.post<SyncResponse>(
             "/api/v1/sync",
             request,
             {
               skipRateLimitToast: true,
+              signal: controller.signal,
             }
           )
           return response.data
         },
       })
+      if (userIdRef.current !== userId) return
       shouldDrainNextBatch = result.retryAfterSec === null
       if (result.since) {
         sinceRef.current = result.since
@@ -292,7 +310,8 @@ export function SyncProvider({
           navigator.onLine)
       ) {
         pendingFlushRef.current = false
-        void triggerFlush()
+        // Via the ref: the account may have changed since this flush began.
+        void triggerFlushRef.current()
       }
     }
   }, [refreshPendingCount, scheduleRetry, toast, userId])
@@ -358,7 +377,7 @@ export function SyncProvider({
         mutation,
       })
       await refreshPendingCount()
-      if (result.queued && navigator.onLine) {
+      if (result.queued && navigator.onLine && userIdRef.current === userId) {
         if (getHttpErrorStatus(result.error) === 429) {
           // The mutation was already rate limited; retry from this first 429
           // instead of immediately re-hitting the API.
