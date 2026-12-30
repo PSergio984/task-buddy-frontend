@@ -8,22 +8,25 @@ const refetchMock = vi.fn()
 const timelineDaySpy = vi.fn()
 
 let mockProfileRetention: "forever" | "90d" | "1y" = "forever"
+let timelineCached = true
+let timelineError = false
 
 vi.mock("@/hooks/useDiary", () => ({
   useTimelineDay: (day: string, beyondHorizon: boolean) => {
     timelineDaySpy(day, beyondHorizon)
     return {
-      data: beyondHorizon
-        ? undefined
-        : {
-            date: day,
-            server_time: `${day}T12:00:00Z`,
-            sessions: [],
-            markers: [],
-            diary: [],
-          },
+      data:
+        beyondHorizon || !timelineCached
+          ? undefined
+          : {
+              date: day,
+              server_time: `${day}T12:00:00Z`,
+              sessions: [],
+              markers: [],
+              diary: [],
+            },
       isPending: false,
-      isError: false,
+      isError: timelineError,
       refetch: refetchMock,
     }
   },
@@ -41,6 +44,8 @@ describe("useTimelineViewModel", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockProfileRetention = "forever"
+    timelineCached = true
+    timelineError = false
   })
 
   it("initializes with today and computes timeline", () => {
@@ -50,6 +55,17 @@ describe("useTimelineViewModel", () => {
     expect(result.current.isPending).toBe(false)
     expect(result.current.timeline).not.toBeNull()
     expect(timelineDaySpy).toHaveBeenCalledWith(TODAY, false)
+  })
+
+  it("only reports an error when there is no cached day to show", () => {
+    timelineError = true
+    const { result, rerender } = renderHook(() => useTimelineViewModel())
+    expect(result.current.isError).toBe(false)
+    expect(result.current.timeline).not.toBeNull()
+
+    timelineCached = false
+    rerender()
+    expect(result.current.isError).toBe(true)
   })
 
   it("updates day upon calling setDay and updates underlying query parameter", () => {

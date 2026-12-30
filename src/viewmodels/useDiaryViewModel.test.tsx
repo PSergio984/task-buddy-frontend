@@ -10,18 +10,26 @@ const createMutate = vi.fn()
 const deleteMutate = vi.fn()
 const retentionMutate = vi.fn()
 const refetchMock = vi.fn()
+let entriesCached = true
+let entriesError = false
 
 vi.mock("@/hooks/useDiary", () => ({
   useDiaryEntries: (day: string, beyondHorizon: boolean) => ({
-    data: beyondHorizon
-      ? undefined
-      : {
-          entries: [
-            { id: 1, kind: "freeform", entry_date: day, freeform: "test note" },
-          ],
-        },
+    data:
+      beyondHorizon || !entriesCached
+        ? undefined
+        : {
+            entries: [
+              {
+                id: 1,
+                kind: "freeform",
+                entry_date: day,
+                freeform: "test note",
+              },
+            ],
+          },
     isPending: false,
-    isError: false,
+    isError: entriesError,
     refetch: refetchMock,
   }),
   useCreateDiaryEntry: () => ({ mutate: createMutate, isPending: false }),
@@ -51,6 +59,8 @@ describe("useDiaryViewModel", () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-11-14T12:00:00Z"))
     vi.clearAllMocks()
+    entriesCached = true
+    entriesError = false
     mockProfileQueryResult = {
       data: { retention: "90d" },
       isLoading: false,
@@ -70,6 +80,17 @@ describe("useDiaryViewModel", () => {
     expect(result.current.entries).toHaveLength(1)
     expect(result.current.retention).toBe("90d")
     expect(result.current.writesDisabled).toBe(false)
+  })
+
+  it("only reports an error when there are no cached entries to show", () => {
+    entriesError = true
+    const { result, rerender } = renderHook(() => useDiaryViewModel())
+    expect(result.current.isError).toBe(false)
+    expect(result.current.entries).toHaveLength(1)
+
+    entriesCached = false
+    rerender()
+    expect(result.current.isError).toBe(true)
   })
 
   it("navigating day updates day and beyondHorizon appropriately", () => {

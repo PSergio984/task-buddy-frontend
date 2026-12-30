@@ -34,7 +34,10 @@ export function useTimelineViewModel() {
     beyondHorizon,
     timeline,
     isPending: !beyondHorizon && timelineQuery.isPending,
-    isError: !beyondHorizon && timelineQuery.isError,
+    isError:
+      !beyondHorizon &&
+      timelineQuery.isError &&
+      timelineQuery.data === undefined,
     diaryEntries: timelineQuery.data?.diary ?? [],
     refetch: () => timelineQuery.refetch(),
   }
